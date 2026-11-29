@@ -13,6 +13,8 @@ import { listarProcedimentos, lerProcedimento } from "./bots/procedimentos.js";
 import { GerenciadorExecucoes } from "./execucao/gerenciador.js";
 import type { Cerebro } from "./cerebro/tipos.js";
 import { cerebroClaude } from "./cerebro/claude.js";
+import { ErroEdicao, lerConfigBot, lerTextoProcedimento, removerBot, removerProcedimento, salvarBot, salvarProcedimento } from "./bots/edicao.js";
+import { ErroDocumento, extrairTexto } from "./documentos/ler.js";
 
 export interface OpcoesServidor {
   porta: number;
@@ -185,6 +187,61 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
       if (!ex.responder(r.data)) return rep.code(409).send({ erro: "não há pendência" });
     } else return rep.code(404).send({ erro: "ação desconhecida" });
     return ex.resumo();
+  });
+
+  // ---- Configuração pela tela (bots e procedimentos) ----
+  const tratarEdicao = async (rep: import("fastify").FastifyReply, f: () => Promise<unknown>) => {
+    try {
+      return (await f()) ?? { ok: true };
+    } catch (e) {
+      if (e instanceof ErroEdicao) return rep.code(400).send({ erro: e.message });
+      throw e;
+    }
+  };
+  const parametros = (req: FastifyRequest) => req.params as { id: string; nome: string };
+
+  app.get("/api/bots/:id/config", async (req, rep) => tratarEdicao(rep, () => lerConfigBot(op.pastaBots, parametros(req).id)));
+  app.post("/api/bots", async (req, rep) => {
+    const { id, config } = (req.body ?? {}) as { id?: string; config?: unknown };
+    return tratarEdicao(rep, () => salvarBot(op.pastaBots, String(id ?? ""), config, true));
+  });
+  app.put("/api/bots/:id", async (req, rep) => {
+    const { id } = parametros(req);
+    if (execucoes.ativaDoBot(id)) return rep.code(409).send({ erro: "Há uma tarefa em andamento neste bot. Pare-a antes de mudar a configuração." });
+    return tratarEdicao(rep, async () => {
+      await salvarBot(op.pastaBots, id, (req.body as { config?: unknown })?.config, false);
+      await pool.encerrar(id); // nova configuração (domínios, login) vale numa sessão nova
+    });
+  });
+  app.delete("/api/bots/:id", async (req, rep) => {
+    const { id } = parametros(req);
+    if (execucoes.ativaDoBot(id)) return rep.code(409).send({ erro: "Há uma tarefa em andamento neste bot." });
+    return tratarEdicao(rep, async () => {
+      await pool.encerrar(id);
+      await removerBot(op.pastaBots, id);
+    });
+  });
+  app.get("/api/bots/:id/procedimentos/:nome", async (req, rep) =>
+    tratarEdicao(rep, async () => ({ texto: await lerTextoProcedimento(op.pastaBots, parametros(req).id, parametros(req).nome) })),
+  );
+  app.put("/api/bots/:id/procedimentos/:nome", async (req, rep) =>
+    tratarEdicao(rep, () => salvarProcedimento(op.pastaBots, parametros(req).id, parametros(req).nome, String((req.body as { texto?: string })?.texto ?? ""))),
+  );
+  app.delete("/api/bots/:id/procedimentos/:nome", async (req, rep) =>
+    tratarEdicao(rep, () => removerProcedimento(op.pastaBots, parametros(req).id, parametros(req).nome)),
+  );
+
+  // ---- Documentos: extração local de texto (Word, PDF, Excel, texto) ----
+  app.post("/api/documentos/extrair", { bodyLimit: 15 * 1024 * 1024 }, async (req, rep) => {
+    const { nome, base64 } = (req.body ?? {}) as { nome?: string; base64?: string };
+    if (!nome || !base64) return rep.code(400).send({ erro: "Envie nome e conteúdo do arquivo." });
+    try {
+      const r = await extrairTexto(String(nome).slice(0, 200), Buffer.from(base64, "base64"));
+      return { nome, ...r, caracteres: r.texto.length };
+    } catch (e) {
+      if (e instanceof ErroDocumento) return rep.code(400).send({ erro: e.message });
+      return rep.code(400).send({ erro: "Não foi possível ler o documento." });
+    }
   });
 
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });

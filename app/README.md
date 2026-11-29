@@ -6,11 +6,12 @@ Robôs de navegador por sistema (Jira, Azure DevOps…): você descreve a tarefa
 
 1. Dê dois cliques em `iniciar.cmd` (na raiz do allAuto) ou rode `npm start` nesta pasta. Requer o Claude Code logado na sua assinatura (sem `ANTHROPIC_API_KEY`).
 2. O navegador abre o painel (link com token, válido só enquanto o app estiver aberto).
-3. Escolha o bot, o **procedimento** e anexe/cole o **documento** → **Iniciar tarefa**.
-4. O navegador do robô roda invisível (não usa seu mouse/teclado). Se o site pedir **login/2FA**, o painel avisa (som/notificação), o robô pausa e você resolve na **tela ao vivo** (ou no campo **Código 2FA**). Ele continua sozinho.
-5. O robô **estuda a tela só lendo** e mostra o **plano** (um item por registro, com os valores exatos). Edite o que quiser e **aprove**.
-6. Acompanhe o **passo a passo**. **Pausar**, **Parar** ou marcar **Assumir controle** (pausa o robô e passa o navegador para você) a qualquer momento.
-7. No fim: resumo e links do que foi criado; log local em `../execucoes/` (fora do git).
+3. **+ Novo bot** cria um sistema (endereços, tela de login, domínios). Na aba **Procedimentos**, descreva a tarefa por seções (objetivo, passos, regras, mapeamento, como conferir). A aba **Configurar** edita ou remove o bot (vai para `bots/_lixeira`).
+4. Na aba **Tarefas**, escolha o procedimento e anexe o **documento** (Word `.docx`, PDF, Excel `.xlsx`, `.txt/.md/.csv/.json`) ou cole o texto → **Iniciar tarefa**. A leitura do documento é local; dá para ver/editar o texto que o robô vai ler.
+5. O navegador do robô roda invisível (não usa seu mouse/teclado). Se o site pedir **login/2FA**, o painel avisa (som/notificação), o robô pausa e você resolve na **tela ao vivo** (ou no campo **Código 2FA**). Ele continua sozinho.
+6. O robô **estuda a tela só lendo** e mostra o **plano** (um item por registro, com os valores exatos). Edite o que quiser e **aprove**.
+7. Acompanhe o **passo a passo**. **Pausar**, **Parar** ou marcar **Assumir controle** (pausa o robô e passa o navegador para você) a qualquer momento.
+8. No fim: resumo e links do que foi criado; log local em `../execucoes/` (fora do git).
 
 Bots: `../bots/<nome>/bot.yaml` · procedimentos: `../bots/<nome>/procedimentos/<tarefa>.md` (modelos em `../bots/_modelo/`). Credenciais nunca são aceitas nesses arquivos.
 
@@ -24,6 +25,8 @@ Supervisão por bot (`supervisao` no `bot.yaml`): `plano` (aprova o plano uma ve
 - **Antes da aprovação, só leitura**: digitar (exceto busca), selecionar e cliques de gravação são bloqueados. Depois, só o plano aprovado.
 - **Domínios**: navegação fora dos `dominios` do bot é bloqueada (inclusive redirecionamentos); conteúdo das páginas é tratado como dado (testado contra injeção).
 - Servidor só em `127.0.0.1`, token por execução, cookie HttpOnly/SameSite=Strict, checagem de Origin e Host.
+- **Documentos** (dados não confiáveis): até 10 MB, limite de descompactação contra *zip bomb*, PDF sem fontes do sistema nem XFA, até 300 páginas; só o texto extraído vai para a IA.
+- Bots e procedimentos editados pela tela passam pelas mesmas validações (nomes de pasta seguros, nada de credenciais).
 - Sessão por bot **só em memória**; Chromium via *pipe* (sem porta de depuração), sem extensões. Varredura de disco após login: nada de senha/e-mail/código gravado.
 
 ## Desenvolver

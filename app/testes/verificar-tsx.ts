@@ -6,6 +6,8 @@ import { chromium } from "playwright";
 import { detectar, mascarar, valoresSensiveis } from "../src/servidor/navegador/guarda.js";
 import { JS_INFO_ELEMENTO } from "../src/servidor/navegador/scripts.js";
 import { lerBot } from "../src/servidor/bots/registro.js";
+import { extrairTexto } from "../src/servidor/documentos/ler.js";
+import { docx, pdf, xlsx } from "./fixtures-documentos.js";
 
 const bot = lerBot("t", "nome: T\nurls:\n  inicio: https://exemplo.com/");
 const nav = await chromium.launch();
@@ -26,4 +28,7 @@ await p.setContent(`<h1>Painel</h1>`);
 saida.normal = (await detectar(p, bot)).estado;
 
 await nav.close();
+saida.pdf = (await extrairTexto("a.pdf", pdf())).texto.includes("Cadastro de clientes");
+saida.word = (await extrairTexto("a.docx", await docx(["Olá Word"]))).texto.includes("Olá Word");
+saida.excel = (await extrairTexto("a.xlsx", await xlsx())).texto.includes("Faturamento");
 console.log("RESULTADO=" + JSON.stringify(saida));

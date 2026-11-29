@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api, conexao, type Sessao } from "./conexao";
 import { VistaAoVivo } from "./VistaAoVivo";
 import { PainelExecucao, ROTULO_EXECUCAO, type Passo, type ResumoExecucao } from "./PainelExecucao";
+import { EditorBot } from "./EditorBot";
+import { EditorProcedimentos } from "./EditorProcedimentos";
 
 type BotResumo = { id: string; nome: string; cerebro: string; urls: string[]; sessao: Sessao | null };
 
@@ -41,12 +43,14 @@ export function App() {
   const [execSelecionada, setExecSelecionada] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string>();
   const [avisos, setAvisos] = useState<string[]>([]);
+  const [aba, setAba] = useState<"tarefas" | "procedimentos" | "configurar">("tarefas");
+  const [criandoBot, setCriandoBot] = useState(false);
 
   const carregar = () =>
     api<BotResumo[]>("/api/bots")
       .then((b) => {
         setBots(b);
-        setSelecionado((s) => s ?? b[0]?.id);
+        setSelecionado((s) => (s && b.some((x) => x.id === s) ? s : b[0]?.id));
       })
       .catch((e) => setErro(String(e.message ?? e)));
 
@@ -133,7 +137,14 @@ export function App() {
             const estado = s?.estado ?? "encerrada";
             const ex = Object.values(execucoes).find((e) => e.botId === b.id && !FINAIS.includes(e.estado));
             return (
-              <li key={b.id} className={b.id === selecionado ? "ativo" : ""} onClick={() => setSelecionado(b.id)}>
+              <li
+                key={b.id}
+                className={b.id === selecionado && !criandoBot ? "ativo" : ""}
+                onClick={() => {
+                  setSelecionado(b.id);
+                  setCriandoBot(false);
+                }}
+              >
                 <span className={`ponto ${ex?.pendencia ? "login" : estado}`} />
                 <div>
                   <strong>{b.nome}</strong>
@@ -142,8 +153,11 @@ export function App() {
               </li>
             );
           })}
-          {!bots.length && <li className="vazio">Nenhum bot em <code>bots/</code></li>}
+          {!bots.length && <li className="vazio">Nenhum bot ainda.</li>}
         </ul>
+        <button className="novo-bot" onClick={() => setCriandoBot(true)}>
+          + Novo bot
+        </button>
         {historico.length > 0 && (
           <>
             <h4 className="titulo-historico">Tarefas deste bot</h4>
@@ -175,7 +189,17 @@ export function App() {
             {a}
           </div>
         ))}
-        {bot ? (
+        {criandoBot ? (
+          <EditorBot
+            onSalvo={async (id) => {
+              await carregar();
+              setSelecionado(id);
+              setCriandoBot(false);
+              setAba("procedimentos");
+            }}
+            onCancelar={() => setCriandoBot(false)}
+          />
+        ) : bot ? (
           <>
             <header className="topo">
               <div>
@@ -210,6 +234,32 @@ export function App() {
                 )}
               </div>
             </header>
+            <nav className="abas">
+              {(
+                [
+                  ["tarefas", "Tarefas"],
+                  ["procedimentos", "Procedimentos"],
+                  ["configurar", "Configurar"],
+                ] as const
+              ).map(([chave, rotulo]) => (
+                <button key={chave} className={aba === chave ? "ativa" : ""} onClick={() => setAba(chave)}>
+                  {rotulo}
+                </button>
+              ))}
+            </nav>
+            {aba === "procedimentos" && <EditorProcedimentos botId={bot.id} />}
+            {aba === "configurar" && (
+              <EditorBot
+                botId={bot.id}
+                onSalvo={() => void carregar()}
+                onRemovido={async () => {
+                  setSelecionado(undefined);
+                  setAba("tarefas");
+                  await carregar();
+                }}
+              />
+            )}
+            {aba === "tarefas" && (
             <div className="grade">
               <div>
                 {sessao ? (
@@ -233,11 +283,15 @@ export function App() {
                   setExecSelecionada((s) => ({ ...s, [bot.id]: id }));
                   void carregarPassos(id);
                 }}
+                onCriarProcedimento={() => setAba("procedimentos")}
               />
             </div>
+            )}
           </>
         ) : (
-          <div className="placeholder">Crie um bot em <code>bots/&lt;nome&gt;/bot.yaml</code>.</div>
+          <div className="placeholder">
+            Nenhum bot selecionado. <button className="primario" onClick={() => setCriandoBot(true)}>Criar um bot</button>
+          </div>
         )}
       </main>
     </div>

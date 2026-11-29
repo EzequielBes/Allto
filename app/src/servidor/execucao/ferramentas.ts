@@ -299,7 +299,7 @@ export function criarFerramentas(ex: Execucao): Ferramenta[] {
       descricao: "Encerra a tarefa com um resumo do que foi feito e links/IDs criados. Use depois de conferir o resultado.",
       esquema: { sucesso: z.boolean(), resumo: z.string(), links: z.array(z.string()).default([]) },
       async executar({ sucesso, resumo, links }: { sucesso: boolean; resumo: string; links: string[] }) {
-        ex.resultado = { sucesso, resumo, links };
+        ex.resultado = { sucesso: !!sucesso, resumo: String(resumo ?? ""), links: Array.isArray(links) ? links.map(String) : [] };
         ex.registrar("sistema", `Concluído${sucesso ? "" : " com problemas"}: ${resumo}`);
         ex.finalizar(sucesso ? "concluida" : "falhou", sucesso ? undefined : resumo);
         return "Execução encerrada. Não chame mais ferramentas.";

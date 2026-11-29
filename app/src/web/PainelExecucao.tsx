@@ -42,12 +42,21 @@ const ICONE: Record<string, string> = {
   usuario: "👤",
 };
 
-function NovaExecucao({ botId, onIniciada }: { botId: string; onIniciada: (id: string) => void }) {
+function paraBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function NovaExecucao({ botId, onIniciada, onCriarProcedimento }: { botId: string; onIniciada: (id: string) => void; onCriarProcedimento?: () => void }) {
   const [procs, setProcs] = useState<{ nome: string; titulo: string }[]>([]);
   const [proc, setProc] = useState("");
-  const [doc, setDoc] = useState<{ nome: string; texto: string }>();
+  const [doc, setDoc] = useState<{ nome: string; texto: string; tipo?: string; truncado?: boolean }>();
+  const [verTexto, setVerTexto] = useState(false);
   const [colado, setColado] = useState("");
   const [erro, setErro] = useState<string>();
+  const [lendo, setLendo] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
@@ -58,20 +67,31 @@ function NovaExecucao({ botId, onIniciada }: { botId: string; onIniciada: (id: s
   }, [botId]);
 
   const lerArquivo = async (f?: File) => {
-    if (!f) return setDoc(undefined);
-    if (f.size > 2_000_000) return setErro("Arquivo grande demais (máx. 2 MB nesta versão).");
-    if (!/\.(txt|md|csv|json|tsv|log|html?)$/i.test(f.name)) {
-      return setErro("Nesta versão: .txt, .md, .csv, .json. Para Word/PDF, copie e cole o texto abaixo (leitura de .docx/.pdf vem na fase 3).");
-    }
     setErro(undefined);
-    setDoc({ nome: f.name, texto: await f.text() });
+    setDoc(undefined);
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) return setErro("Arquivo maior que 10 MB.");
+    setLendo(true);
+    try {
+      // A extração acontece no seu computador (servidor local); só o texto segue para a IA.
+      const r = await api<{ texto: string; tipo: string; truncado: boolean }>("/api/documentos/extrair", "POST", {
+        nome: f.name,
+        base64: paraBase64(await f.arrayBuffer()),
+      });
+      if (!r.texto.trim()) setErro("Não encontrei texto neste arquivo (é uma imagem escaneada?). Cole o texto abaixo.");
+      else setDoc({ nome: f.name, texto: r.texto, tipo: r.tipo, truncado: r.truncado });
+    } catch (e: any) {
+      setErro(String(e.message ?? e));
+    } finally {
+      setLendo(false);
+    }
   };
 
   const iniciar = async () => {
     setErro(undefined);
     setEnviando(true);
     try {
-      const documento = doc ?? (colado.trim() ? { nome: "texto colado", texto: colado } : undefined);
+      const documento = doc ? { nome: doc.nome, texto: doc.texto } : colado.trim() ? { nome: "texto colado", texto: colado } : undefined;
       const r = await api<ResumoExecucao>("/api/execucoes", "POST", { botId, procedimento: proc, documento });
       onIniciada(r.id);
       setColado("");
@@ -87,9 +107,12 @@ function NovaExecucao({ botId, onIniciada }: { botId: string; onIniciada: (id: s
     return (
       <div className="cartao">
         <h3>Nova tarefa</h3>
-        <p className="suave">
-          Este bot ainda não tem procedimentos. Crie um em <code>bots/{botId}/procedimentos/&lt;nome&gt;.md</code> (modelo em <code>bots/_modelo</code>).
-        </p>
+        <p className="suave">Este bot ainda não tem procedimentos.</p>
+        {onCriarProcedimento && (
+          <button className="primario" onClick={onCriarProcedimento}>
+            Criar o primeiro procedimento
+          </button>
+        )}
       </div>
     );
   }
@@ -108,17 +131,29 @@ function NovaExecucao({ botId, onIniciada }: { botId: string; onIniciada: (id: s
         </select>
       </label>
       <label className="campo">
-        Documento de entrada (opcional)
-        <input type="file" onChange={(e) => lerArquivo(e.target.files?.[0])} />
+        Documento de entrada (Word, PDF, Excel, texto — opcional)
+        <input type="file" accept=".docx,.pdf,.xlsx,.txt,.md,.csv,.json,.tsv" onChange={(e) => lerArquivo(e.target.files?.[0])} />
       </label>
-      {!doc && (
+      {lendo && <p className="suave pequeno">Lendo o documento…</p>}
+      {doc && (
+        <div className="doc-lido">
+          <span>
+            ✓ {doc.nome}: {doc.texto.length.toLocaleString("pt-BR")} caracteres{doc.truncado ? " (cortado no limite)" : ""}
+          </span>
+          <button className="link" onClick={() => setVerTexto(!verTexto)}>
+            {verTexto ? "esconder texto" : "ver/editar o que o robô vai ler"}
+          </button>
+          {verTexto && <textarea rows={8} value={doc.texto} onChange={(e) => setDoc({ ...doc, texto: e.target.value })} />}
+        </div>
+      )}
+      {!doc && !lendo && (
         <label className="campo">
           …ou cole o texto
           <textarea rows={4} value={colado} onChange={(e) => setColado(e.target.value)} placeholder="Conteúdo que o robô deve registrar" />
         </label>
       )}
       {erro && <div className="erro">{erro}</div>}
-      <button className="primario" disabled={!proc || enviando} onClick={iniciar}>
+      <button className="primario" disabled={!proc || enviando || lendo} onClick={iniciar}>
         {enviando ? "Iniciando…" : "Iniciar tarefa"}
       </button>
       <p className="suave pequeno">O robô estuda a tela sem gravar nada e mostra um plano para você aprovar.</p>
@@ -229,11 +264,13 @@ export function PainelExecucao({
   execucao,
   passos,
   onIniciada,
+  onCriarProcedimento,
 }: {
   botId: string;
   execucao?: ResumoExecucao;
   passos: Passo[];
   onIniciada: (id: string) => void;
+  onCriarProcedimento?: () => void;
 }) {
   const fimLista = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -244,7 +281,7 @@ export function PainelExecucao({
 
   return (
     <div className="painel-execucao">
-      {!ativa && <NovaExecucao botId={botId} onIniciada={onIniciada} />}
+      {!ativa && <NovaExecucao botId={botId} onIniciada={onIniciada} onCriarProcedimento={onCriarProcedimento} />}
       {execucao && (
         <div className="cartao">
           <div className="cabecalho-exec">
@@ -265,7 +302,7 @@ export function PainelExecucao({
           {execucao.resultado && (
             <div className={execucao.resultado.sucesso ? "ok-caixa" : "erro"}>
               {execucao.resultado.resumo}
-              {execucao.resultado.links.map((l) => (
+              {(execucao.resultado.links ?? []).map((l) => (
                 <div key={l}>
                   <a href={l} target="_blank" rel="noreferrer noopener">
                     {l}

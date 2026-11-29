@@ -1,12 +1,13 @@
 # allAuto — automação de tarefas em sites por procedimentos escritos
 
-Este repositório guarda **configurações de sites** e **procedimentos** (passo a passo em Markdown) que um agente (Claude Code ou Codex) executa no navegador a pedido do usuário.
+Este repositório guarda **configurações de bots** (um por sistema) e **procedimentos** (passo a passo em Markdown) que um agente (Claude Code ou Codex) executa no navegador a pedido do usuário.
 
 ## Estrutura
 
-- `sites/<site>/site.yaml` — URLs do site. **Nunca contém senha, e-mail, token ou cookie.**
-- `sites/<site>/procedimentos/<nome>.md` — o que fazer, regras, mapeamento documento → campos e como conferir.
-- `sites/_modelo/` — modelos para criar novos sites e procedimentos.
+- `bots/<bot>/bot.yaml` — URLs, tela de login e domínios do sistema. **Nunca contém senha, e-mail, token ou cookie.**
+- `bots/<bot>/procedimentos/<nome>.md` — o que fazer, regras, mapeamento documento → campos e como conferir.
+- `bots/_modelo/` — modelos para criar novos bots e procedimentos.
+- `app/` — o app local com tela (recomendado): bots e procedimentos editáveis pela tela, tela ao vivo, login/2FA pelo usuário. Veja `app/README.md`.
 - `execucoes/` — logs locais do que foi feito (fora do git).
 - `ferramentas/navegador/` — Playwright MCP em versão fixa e sua configuração (perfil só em memória).
 - `.claude/hooks/proteger.py` — proteções automáticas (valem para Claude Code e Codex).
@@ -26,7 +27,7 @@ Este repositório guarda **configurações de sites** e **procedimentos** (passo
 
 Pedido típico: "execute `jira/documentar-entrega` com o arquivo `C:\docs\entrega.docx`" (no Claude Code: `/executar jira/documentar-entrega C:\docs\entrega.docx`).
 
-1. Leia `sites/<site>/site.yaml` e `sites/<site>/procedimentos/<nome>.md` inteiros.
+1. Leia `bots/<bot>/bot.yaml` e `bots/<bot>/procedimentos/<nome>.md` inteiros.
 2. Leia o(s) arquivo(s) de entrada e extraia os dados conforme a seção **Mapeamento**. Se faltar dado obrigatório, pergunte antes de abrir o navegador.
 3. Abra a primeira URL do procedimento com `browser_navigate`. Se cair em login, siga a regra 2.
 4. Se as **Regras** pedirem, estude registros existentes para copiar o padrão (estrutura, rótulos, tom).
@@ -39,6 +40,6 @@ Se a tela do site não bater com o procedimento (botão sumiu, campo novo), pare
 
 ## Criar ou alterar configurações
 
-- Novo site: copie `sites/_modelo/site.yaml` para `sites/<site>/site.yaml` e preencha com o usuário.
-- Novo procedimento: copie `sites/_modelo/procedimentos/procedimento.md` e preencha com o usuário, uma seção por vez.
+- Novo bot: copie `bots/_modelo/bot.yaml` para `bots/<bot>/bot.yaml` e preencha com o usuário (ou use a tela do app).
+- Novo procedimento: copie `bots/_modelo/procedimentos/procedimento.md` e preencha com o usuário, uma seção por vez.
 - Se o site tiver tela de login com endereço diferente do comum, preencha `url_login` e `padroes_login` — é isso que permite à proteção ocultar a tela de login.

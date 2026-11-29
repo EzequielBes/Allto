@@ -110,3 +110,20 @@ button.link { border: 0; background: none; color: var(--suave); padding: 0; font
 .historico li:hover { background: var(--fundo); }
 .historico li.ativo { background: color-mix(in srgb, var(--primaria) 10%, transparent); }
 .historico small { color: var(--suave); font-size: 11px; }
+
+/* Fase 3: configuração pela tela */
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); }
+.abas button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px; color: var(--suave); }
+.abas button.ativa { color: var(--texto); border-bottom-color: var(--primaria); font-weight: 600; }
+.novo-bot { margin-top: 12px; width: 100%; }
+.formulario { max-width: 860px; }
+.formulario fieldset { border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; margin: 0; }
+.formulario legend { padding: 0 6px; font-size: 13px; color: var(--suave); }
+.duas-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.linha-url { display: grid; grid-template-columns: 160px 1fr auto; gap: 6px; align-items: center; }
+.botoes .empurra { margin-left: auto; }
+.lista-simples { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lista-simples li { display: grid; padding: 9px 10px; border: 1px solid var(--borda); border-radius: 8px; cursor: pointer; }
+.lista-simples li:hover { border-color: var(--primaria); }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.doc-lido { display: grid; gap: 6px; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 10%, transparent); }

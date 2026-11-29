@@ -1,9 +1,9 @@
 ---
 description: Cria um procedimento escrito para um site do allAuto
-argument-hint: <site>/<procedimento>
+argument-hint: <bot>/<procedimento>
 ---
 
-Crie `sites/<site>/procedimentos/<procedimento>.md` (de `$ARGUMENTS`) a partir de `sites/_modelo/procedimentos/procedimento.md`. O site precisa existir (`sites/<site>/site.yaml`); se não existir, sugira `/novo-site <site>` e pare.
+Crie `bots/<bot>/procedimentos/<procedimento>.md` (de `$ARGUMENTS`) a partir de `bots/_modelo/procedimentos/procedimento.md`. O bot precisa existir (`bots/<bot>/bot.yaml`); se não existir, sugira `/novo-bot <bot>` e pare.
 
 Entreviste o usuário seção por seção — Objetivo, Passos, Regras, Mapeamento documento → campos, Como conferir — e quais arquivos de entrada o procedimento recebe. Se ele tiver um documento de exemplo, leia-o para propor o mapeamento.
 
