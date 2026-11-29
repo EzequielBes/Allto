@@ -1,31 +1,40 @@
 # allAuto v2 — app local
 
-Robôs de navegador por sistema (Jira, Azure DevOps…), com tela ao vivo e login/2FA feitos por você.
+Robôs de navegador por sistema (Jira, Azure DevOps…): você descreve a tarefa num procedimento, o robô (Claude) estuda a tela, propõe um plano, você aprova e assiste ao vivo. Login e 2FA são sempre feitos por você.
 
 ## Usar
 
-1. Dê dois cliques em `iniciar.cmd` (na raiz do allAuto) ou rode `npm start` nesta pasta.
+1. Dê dois cliques em `iniciar.cmd` (na raiz do allAuto) ou rode `npm start` nesta pasta. Requer o Claude Code logado na sua assinatura (sem `ANTHROPIC_API_KEY`).
 2. O navegador abre o painel (link com token, válido só enquanto o app estiver aberto).
-3. Escolha o bot → **Abrir sessão**. O navegador do robô roda invisível, sem usar seu mouse/teclado.
-4. Quando pedir login ou 2FA, o painel avisa (som/notificação) e liga **Assumir controle**: clique e digite direto na tela ao vivo, ou use o campo **Código 2FA**.
-5. **Encerrar sessão** (ou fechar o app) apaga a sessão da memória.
+3. Escolha o bot, o **procedimento** e anexe/cole o **documento** → **Iniciar tarefa**.
+4. O navegador do robô roda invisível (não usa seu mouse/teclado). Se o site pedir **login/2FA**, o painel avisa (som/notificação), o robô pausa e você resolve na **tela ao vivo** (ou no campo **Código 2FA**). Ele continua sozinho.
+5. O robô **estuda a tela só lendo** e mostra o **plano** (um item por registro, com os valores exatos). Edite o que quiser e **aprove**.
+6. Acompanhe o **passo a passo**. **Pausar**, **Parar** ou marcar **Assumir controle** (pausa o robô e passa o navegador para você) a qualquer momento.
+7. No fim: resumo e links do que foi criado; log local em `../execucoes/` (fora do git).
 
-Bots ficam em `../bots/<nome>/bot.yaml` (modelo em `../bots/_modelo/`). Credenciais nunca são aceitas nesses arquivos.
+Bots: `../bots/<nome>/bot.yaml` · procedimentos: `../bots/<nome>/procedimentos/<tarefa>.md` (modelos em `../bots/_modelo/`). Credenciais nunca são aceitas nesses arquivos.
+
+Supervisão por bot (`supervisao` no `bot.yaml`): `plano` (aprova o plano uma vez) ou `cada_gravacao` (confirma cada clique que grava).
 
 ## Segurança (o que está garantido e testado)
 
-- Servidor só em `127.0.0.1`, token aleatório por execução, cookie HttpOnly/SameSite=Strict, checagem de Origin e Host (anti DNS rebinding).
-- Uma sessão por bot em contexto de navegador **só em memória**; Chromium do Playwright via *pipe* (sem porta de depuração), sem extensões, sem service workers, sem downloads.
-- Navegação principal fora dos `dominios` do bot é bloqueada e avisada.
-- O que você digita na tela ao vivo vai direto para a página; não é registrado.
-- Teste automatizado varre o disco após um login e confirma que senha, e-mail e código não foram gravados.
+- **A IA não recebe o navegador**: só as ferramentas do allAuto (ler página, navegar, clicar, digitar, selecionar, propor plano, perguntar, concluir). Sem ferramentas nativas do Claude Code (`tools: []`), sem configurações do disco (`settingSources: []`), conversa não gravada (`persistSession: false`), pasta de trabalho vazia.
+- **Login/2FA**: detectados pelo DOM antes e depois de cada leitura; a página de login nunca chega à IA (snapshot descartado), o robô pausa e você resolve. O robô é bloqueado se tentar digitar em campo de senha/código.
+- **Máscara exata**: valores de campos sensíveis são removidos de tudo que vai para a IA e para a linha do tempo. Se a inspeção da página falhar, nada é enviado (falha fechado).
+- **Antes da aprovação, só leitura**: digitar (exceto busca), selecionar e cliques de gravação são bloqueados. Depois, só o plano aprovado.
+- **Domínios**: navegação fora dos `dominios` do bot é bloqueada (inclusive redirecionamentos); conteúdo das páginas é tratado como dado (testado contra injeção).
+- Servidor só em `127.0.0.1`, token por execução, cookie HttpOnly/SameSite=Strict, checagem de Origin e Host.
+- Sessão por bot **só em memória**; Chromium via *pipe* (sem porta de depuração), sem extensões. Varredura de disco após login: nada de senha/e-mail/código gravado.
 
 ## Desenvolver
 
 ```
-npm test          # Vitest: guarda, servidor, interface (mini-Jira falso local)
+npm test          # Vitest: guarda, servidor, interface, execução (mini-Jira falso + cérebro roteirizado), tsx
+npm run fumaca    # teste com o Claude REAL no mini-Jira (consome crédito da assinatura)
 npm run typecheck
 npm run dev       # servidor com recarga (rode `npm run build:web` para a interface)
 ```
 
-Variáveis: `ALLAUTO_PORTA` (padrão 4317), `ALLAUTO_BOTS`, `ALLAUTO_VISIVEL=1` (mostra o Chromium, para depurar), `ALLAUTO_NAO_ABRIR=1`.
+Variáveis: `ALLAUTO_PORTA` (4317), `ALLAUTO_BOTS`, `ALLAUTO_MODELO` (padrão `claude-sonnet-5-5`), `ALLAUTO_VISIVEL=1` (mostra o Chromium), `ALLAUTO_NAO_ABRIR=1`, `ALLAUTO_DEPURAR=1` (imprime no terminal o que cada ferramenta devolve à IA — use só para depurar).
+
+**Scripts no navegador** (`src/servidor/navegador/scripts.ts`) ficam em texto e viram `new Function` em tempo de execução: funções TypeScript passadas ao `evaluate` quebram sob `tsx` (`__name is not defined`). O teste `tsx.test.ts` protege isso.

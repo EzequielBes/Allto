@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import type { Bot } from "../bots/registro.js";
+import { JS_DETECCAO, JS_VALORES_SENSIVEIS } from "./scripts.js";
 
 /** Provedores de identidade conhecidos: sempre tratados como tela de login e liberados para navegação. */
 export const PROVEDORES_LOGIN = [
@@ -66,41 +67,29 @@ export function urlEhLogin(url: string, bot: Bot): boolean {
   return CAMINHO_LOGIN.test(u.pathname);
 }
 
-/**
- * Inspeção do DOM feita pelo servidor (nunca exposta à IA).
- * Detecta campos de senha e de código 2FA visíveis em todos os frames.
- */
-const SCRIPT_DETECCAO = () => {
-  const visivel = (el: Element) => {
-    const r = (el as HTMLElement).getBoundingClientRect();
-    const s = getComputedStyle(el as HTMLElement);
-    return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
-  };
-  const textoPagina = (document.body?.innerText || "").slice(0, 5000).toLowerCase();
-  const inputs = Array.from(document.querySelectorAll("input")).filter(visivel) as HTMLInputElement[];
-  const senha = inputs.some((i) => i.type === "password" || /current-password|new-password/.test(i.autocomplete));
-  const otpAuto = inputs.some((i) => /one-time-code/.test(i.autocomplete));
-  const otpCampo = inputs.some((i) => {
-    const nome = `${i.name} ${i.id} ${i.placeholder} ${i.getAttribute("aria-label") || ""}`.toLowerCase();
-    const curto = (i.maxLength > 0 && i.maxLength <= 8) || i.inputMode === "numeric";
-    return /otp|totp|mfa|2fa|code|c[oó]digo|token|verifica/.test(nome) || (curto && /c[oó]digo|code|verifica|autentica/.test(textoPagina));
-  });
-  const textoMfa = /(c[oó]digo de verifica|verification code|two-factor|2fa|autentica[cç][aã]o de dois|authenticator|aprove a solicita|approve sign in|enter code|digite o c[oó]digo)/.test(textoPagina);
-  return { senha, otpAuto, otpCampo, textoMfa };
-};
+/** A página principal não pôde ser inspecionada (navegando, travada…). Quem chama deve tratar como "não seguro". */
+export class ErroInspecao extends Error {}
 
+type ResultadoDeteccao = { senha: boolean; otpAuto: boolean; otpCampo: boolean; textoMfa: boolean };
+
+/**
+ * Inspeção do DOM feita pelo servidor (nunca exposta à IA), em todos os frames.
+ * Falha FECHADO: se o frame principal não puder ser inspecionado, lança ErroInspecao.
+ */
 export async function detectar(page: Page, bot: Bot): Promise<Deteccao> {
   const motivos: string[] = [];
   let senha = false, otp = false, textoMfa = false;
   for (const frame of page.frames()) {
+    let r: ResultadoDeteccao;
     try {
-      const r = await frame.evaluate(SCRIPT_DETECCAO);
-      senha ||= r.senha;
-      otp ||= r.otpAuto || r.otpCampo;
-      textoMfa ||= r.textoMfa;
-    } catch {
-      /* frame de outra origem ainda carregando: ignora */
+      r = await frame.evaluate(JS_DETECCAO);
+    } catch (e) {
+      if (frame === page.mainFrame()) throw new ErroInspecao(`não foi possível inspecionar a página: ${(e as Error).message?.slice(0, 200)}`);
+      continue; // iframe sendo removido/recarregado
     }
+    senha ||= r.senha;
+    otp ||= r.otpAuto || r.otpCampo;
+    textoMfa ||= r.textoMfa;
   }
   const url = page.url();
   if (otp || (textoMfa && !senha)) {
@@ -112,23 +101,14 @@ export async function detectar(page: Page, bot: Bot): Promise<Deteccao> {
   return { estado: motivos.length ? "login" : "normal", motivos };
 }
 
-/** Valores atuais de campos sensíveis (lidos pelo servidor) — para mascarar qualquer texto antes de sair dele. */
-const SCRIPT_VALORES_SENSIVEIS = () =>
-  Array.from(document.querySelectorAll("input"))
-    .filter((i) => {
-      const nome = `${i.name} ${i.id} ${i.autocomplete} ${i.getAttribute("aria-label") || ""}`.toLowerCase();
-      return i.type === "password" || /password|one-time-code|senha|otp|token|secret|pin\b/.test(nome);
-    })
-    .map((i) => i.value)
-    .filter((v) => v && v.length >= 1);
-
+/** Valores atuais de campos sensíveis. Falha FECHADO no frame principal (sem lista, sem snapshot). */
 export async function valoresSensiveis(page: Page): Promise<string[]> {
   const valores: string[] = [];
   for (const frame of page.frames()) {
     try {
-      valores.push(...(await frame.evaluate(SCRIPT_VALORES_SENSIVEIS)));
-    } catch {
-      /* ignora frames inacessíveis */
+      valores.push(...((await frame.evaluate(JS_VALORES_SENSIVEIS)) as string[]));
+    } catch (e) {
+      if (frame === page.mainFrame()) throw new ErroInspecao(`não foi possível ler os campos sensíveis: ${(e as Error).message?.slice(0, 200)}`);
     }
   }
   return valores;

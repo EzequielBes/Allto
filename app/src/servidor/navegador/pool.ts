@@ -36,6 +36,8 @@ export class SessaoBot {
   estado: EstadoSessao = "abrindo";
   controle: Controle = "usuario";
   bloqueios = 0;
+  /** Última inspeção de login/2FA funcionou? Se não, nada da página vai para a IA. */
+  inspecaoOk = false;
   pagina!: Page;
   private telemetria?: NodeJS.Timeout;
   private parandoScreencast?: Promise<unknown>;
@@ -114,7 +116,9 @@ export class SessaoBot {
     let det: { estado: EstadoPagina };
     try {
       det = await detectar(this.pagina, this.bot);
+      this.inspecaoOk = true;
     } catch {
+      this.inspecaoOk = false; // falha fechado: quem depende disso (snapshot) não prossegue
       return;
     }
     const novo: EstadoSessao = det.estado === "normal" ? "logado" : det.estado;
@@ -124,6 +128,21 @@ export class SessaoBot {
       this.eventos.emit("estado", { botId: this.bot.id, anterior, estado: novo });
     }
     this.eventos.emit("sessao", this.resumo());
+  }
+
+  atualizarResumo(): void {
+    this.eventos.emit("sessao", this.resumo());
+  }
+
+  /** Espera a página sair de login/2FA (o usuário resolve pela tela ao vivo). */
+  async aguardarLogado(sinal: AbortSignal, intervaloMs = 500): Promise<void> {
+    let seguidas = 0;
+    while (!sinal.aborted && this.estado !== "encerrada") {
+      await this.atualizarEstado();
+      seguidas = this.estado === "logado" ? seguidas + 1 : 0;
+      if (seguidas >= 2) return;
+      await new Promise((r) => setTimeout(r, intervaloMs));
+    }
   }
 
   resumo(): ResumoSessao {

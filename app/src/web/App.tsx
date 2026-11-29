@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, conexao, type Sessao } from "./conexao";
 import { VistaAoVivo } from "./VistaAoVivo";
+import { PainelExecucao, ROTULO_EXECUCAO, type Passo, type ResumoExecucao } from "./PainelExecucao";
 
 type BotResumo = { id: string; nome: string; cerebro: string; urls: string[]; sessao: Sessao | null };
 
@@ -11,6 +12,7 @@ const ROTULO_ESTADO: Record<string, string> = {
   logado: "Logado",
   encerrada: "Sem sessão",
 };
+const FINAIS = ["concluida", "falhou", "cancelada"];
 
 function avisar(titulo: string, corpo: string) {
   try {
@@ -33,7 +35,10 @@ function avisar(titulo: string, corpo: string) {
 export function App() {
   const [bots, setBots] = useState<BotResumo[]>([]);
   const [sessoes, setSessoes] = useState<Record<string, Sessao>>({});
+  const [execucoes, setExecucoes] = useState<Record<string, ResumoExecucao>>({});
+  const [passos, setPassos] = useState<Record<string, Passo[]>>({});
   const [selecionado, setSelecionado] = useState<string>();
+  const [execSelecionada, setExecSelecionada] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string>();
   const [avisos, setAvisos] = useState<string[]>([]);
 
@@ -44,6 +49,9 @@ export function App() {
         setSelecionado((s) => s ?? b[0]?.id);
       })
       .catch((e) => setErro(String(e.message ?? e)));
+
+  const carregarPassos = (id: string) =>
+    api<ResumoExecucao & { linhaDoTempo: Passo[] }>(`/api/execucoes/${id}`).then((d) => setPassos((p) => ({ ...p, [id]: d.linhaDoTempo })));
 
   useEffect(() => {
     carregar();
@@ -57,18 +65,53 @@ export function App() {
       if (m.t === "aviso" && m.tipo === "dominio_bloqueado") {
         setAvisos((a) => [`Navegação bloqueada (fora dos domínios do bot): ${m.url}`, ...a].slice(0, 5));
       }
+      if (m.t === "execucoes") {
+        setExecucoes(Object.fromEntries((m.lista as ResumoExecucao[]).map((e) => [e.id, e])));
+        setExecSelecionada((sel) => {
+          const novo = { ...sel };
+          for (const e of [...(m.lista as ResumoExecucao[])].reverse()) novo[e.botId] ??= e.id;
+          return novo;
+        });
+        for (const e of m.lista as ResumoExecucao[]) void carregarPassos(e.id);
+      }
+      if (m.t === "execucao") {
+        const e = m.execucao as ResumoExecucao;
+        setExecucoes((x) => ({ ...x, [e.id]: e }));
+        if (!FINAIS.includes(e.estado)) setExecSelecionada((s) => (s[e.botId] === e.id ? s : { ...s, [e.botId]: e.id }));
+      }
+      if (m.t === "passo") {
+        setPassos((p) => {
+          const lista = p[m.execucaoId] ?? [];
+          if (lista.some((x) => x.id === m.passo.id)) return p;
+          return { ...p, [m.execucaoId]: [...lista, m.passo] };
+        });
+      }
+      if (m.t === "precisa_usuario") {
+        const tipo = m.pendencia?.tipo;
+        const rotulo = tipo === "aprovacao" ? "aprovar o plano" : tipo === "login" ? "fazer login/2FA" : tipo === "confirmar_gravacao" ? "confirmar gravação" : "responder uma pergunta";
+        avisar("allAuto precisa de você", `${m.botId}: ${rotulo}`);
+      }
     });
   }, []);
 
-  useEffect(() => conexao.assinar(selecionado), [selecionado]);
+  useEffect(() => {
+    conexao.assinar(selecionado);
+  }, [selecionado]);
 
-  const pendentes = Object.values(sessoes).filter((s) => s.estado === "login" || s.estado === "2fa").length;
+  const pendentes =
+    Object.values(sessoes).filter((s) => s.estado === "login" || s.estado === "2fa").length +
+    Object.values(execucoes).filter((e) => e.pendencia && !FINAIS.includes(e.estado)).length;
   useEffect(() => {
     document.title = pendentes ? `(${pendentes}) allAuto — precisa de você` : "allAuto";
   }, [pendentes]);
 
   const bot = useMemo(() => bots.find((b) => b.id === selecionado), [bots, selecionado]);
   const sessao = selecionado ? sessoes[selecionado] : undefined;
+  const execucao = selecionado ? execucoes[execSelecionada[selecionado] ?? ""] : undefined;
+  const historico = Object.values(execucoes)
+    .filter((e) => e.botId === selecionado)
+    .sort((a, b) => b.criadaEm - a.criadaEm);
+  const execAtiva = execucao && !FINAIS.includes(execucao.estado) ? execucao : undefined;
 
   const acao = async (f: () => Promise<unknown>) => {
     setErro(undefined);
@@ -88,18 +131,41 @@ export function App() {
           {bots.map((b) => {
             const s = sessoes[b.id];
             const estado = s?.estado ?? "encerrada";
+            const ex = Object.values(execucoes).find((e) => e.botId === b.id && !FINAIS.includes(e.estado));
             return (
               <li key={b.id} className={b.id === selecionado ? "ativo" : ""} onClick={() => setSelecionado(b.id)}>
-                <span className={`ponto ${estado}`} />
+                <span className={`ponto ${ex?.pendencia ? "login" : estado}`} />
                 <div>
                   <strong>{b.nome}</strong>
-                  <small>{ROTULO_ESTADO[estado]}</small>
+                  <small>{ex ? (ex.pausada ? "Pausada" : ROTULO_EXECUCAO[ex.estado]) : ROTULO_ESTADO[estado]}</small>
                 </div>
               </li>
             );
           })}
           {!bots.length && <li className="vazio">Nenhum bot em <code>bots/</code></li>}
         </ul>
+        {historico.length > 0 && (
+          <>
+            <h4 className="titulo-historico">Tarefas deste bot</h4>
+            <ul className="historico">
+              {historico.slice(0, 12).map((e) => (
+                <li
+                  key={e.id}
+                  className={e.id === execucao?.id ? "ativo" : ""}
+                  onClick={() => {
+                    setExecSelecionada((s) => ({ ...s, [e.botId]: e.id }));
+                    void carregarPassos(e.id);
+                  }}
+                >
+                  <span>{e.procedimento}</span>
+                  <small>
+                    {new Date(e.criadaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {ROTULO_EXECUCAO[e.estado]}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </aside>
 
       <main className="principal">
@@ -118,13 +184,12 @@ export function App() {
               </div>
               <div className="botoes">
                 {!sessao ? (
-                  <button className="primario" onClick={() => acao(() => api(`/api/bots/${bot.id}/abrir`, "POST"))}>
-                    Abrir sessão
-                  </button>
+                  <button onClick={() => acao(() => api(`/api/bots/${bot.id}/abrir`, "POST"))}>Abrir sessão</button>
                 ) : (
                   <>
                     <select
                       defaultValue=""
+                      disabled={!!execAtiva}
                       onChange={(e) => {
                         const url = e.target.value;
                         e.target.value = "";
@@ -138,18 +203,38 @@ export function App() {
                         </option>
                       ))}
                     </select>
-                    <button onClick={() => acao(() => api(`/api/bots/${bot.id}/encerrar`, "POST"))}>Encerrar sessão</button>
+                    <button disabled={!!execAtiva} onClick={() => acao(() => api(`/api/bots/${bot.id}/encerrar`, "POST"))}>
+                      Encerrar sessão
+                    </button>
                   </>
                 )}
               </div>
             </header>
-            {sessao ? (
-              <VistaAoVivo sessao={sessao} />
-            ) : (
-              <div className="placeholder">
-                Abra a sessão: o navegador do robô roda invisível, sem usar seu mouse ou teclado. Você acompanha e faz o login por aqui.
+            <div className="grade">
+              <div>
+                {sessao ? (
+                  <VistaAoVivo
+                    sessao={sessao}
+                    roboTrabalhando={!!execAtiva && !execAtiva.pausada && !execAtiva.pendencia}
+                    aoAssumir={execAtiva ? () => acao(() => api(`/api/execucoes/${execAtiva.id}/pausar`, "POST")) : undefined}
+                    aoDevolver={execAtiva?.pausada ? () => acao(() => api(`/api/execucoes/${execAtiva.id}/retomar`, "POST")) : undefined}
+                  />
+                ) : (
+                  <div className="placeholder">
+                    Abra a sessão ou inicie uma tarefa: o navegador do robô roda invisível, sem usar seu mouse ou teclado. Você acompanha e faz o login por aqui.
+                  </div>
+                )}
               </div>
-            )}
+              <PainelExecucao
+                botId={bot.id}
+                execucao={execucao}
+                passos={execucao ? passos[execucao.id] ?? [] : []}
+                onIniciada={(id) => {
+                  setExecSelecionada((s) => ({ ...s, [bot.id]: id }));
+                  void carregarPassos(id);
+                }}
+              />
+            </div>
           </>
         ) : (
           <div className="placeholder">Crie um bot em <code>bots/&lt;nome&gt;/bot.yaml</code>.</div>

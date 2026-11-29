@@ -6,7 +6,17 @@ import { conexao, type Sessao } from "./conexao";
  * teclas e colagens vão direto para a página (passando só pelo servidor local).
  * Nada do que você digita aqui é registrado ou enviado à IA.
  */
-export function VistaAoVivo({ sessao }: { sessao: Sessao }) {
+export function VistaAoVivo({
+  sessao,
+  roboTrabalhando = false,
+  aoAssumir,
+  aoDevolver,
+}: {
+  sessao: Sessao;
+  roboTrabalhando?: boolean;
+  aoAssumir?: () => void;
+  aoDevolver?: () => void;
+}) {
   const img = useRef<HTMLImageElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const captura = useRef<HTMLTextAreaElement>(null);
@@ -77,8 +87,20 @@ export function VistaAoVivo({ sessao }: { sessao: Sessao }) {
     <section className="aovivo">
       <div className="barra">
         <label className="interruptor">
-          <input type="checkbox" checked={controlando} onChange={(e) => setControlando(e.target.checked)} />
-          Assumir controle {controlando ? "(teclado e mouse vão para o robô)" : ""}
+          <input
+            type="checkbox"
+            checked={controlando && !roboTrabalhando}
+            onChange={(e) => {
+              const assumir = e.target.checked;
+              if (assumir && roboTrabalhando) aoAssumir?.(); // pausa o robô e passa o controle para você
+              if (!assumir) aoDevolver?.();
+              setControlando(assumir);
+              if (assumir) focar();
+            }}
+          />
+          {roboTrabalhando
+            ? "Robô no controle — marque para pausar e assumir"
+            : `Assumir controle${controlando ? " (seu teclado e mouse vão para a página)" : ""}${aoDevolver ? " · desmarque para devolver ao robô" : ""}`}
         </label>
         {precisaVoce && (
           <span className="chamado">

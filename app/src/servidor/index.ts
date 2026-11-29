@@ -16,6 +16,7 @@ const servidor = await criarServidor({
   pastaBots: process.env.ALLAUTO_BOTS ?? path.join(RAIZ, "bots"),
   pastaWeb: path.join(RAIZ_APP, "dist"),
   headless: process.env.ALLAUTO_VISIVEL !== "1",
+  pastaExecucoes: path.join(RAIZ, "execucoes"),
 });
 
 console.log("\nallAuto rodando só nesta máquina.");

@@ -70,3 +70,43 @@ button.primario { background: var(--primaria); border-color: var(--primaria); co
 .tela.chamando { border-color: var(--atencao); box-shadow: 0 0 0 4px color-mix(in srgb, var(--atencao) 25%, transparent); }
 .rodape { margin: 0; color: var(--suave); font-size: 12px; }
 .captura { position: absolute; opacity: 0; width: 1px; height: 1px; top: 0; left: 0; resize: none; border: 0; padding: 0; pointer-events: none; }
+
+/* Fase 2: execução */
+.grade { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+@media (max-width: 1200px) { .grade { grid-template-columns: 1fr; } }
+.painel-execucao { display: grid; gap: 12px; }
+.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+.cartao h3 { margin: 0; font-size: 15px; }
+.cartao p { margin: 0; }
+.cartao.destaque { border-color: var(--primaria); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primaria) 18%, transparent); }
+.cartao.chamando-cartao { border-color: var(--atencao); box-shadow: 0 0 0 3px color-mix(in srgb, var(--atencao) 22%, transparent); }
+.campo { display: grid; gap: 4px; font-size: 13px; color: var(--suave); }
+.campo select, .campo input, .campo textarea, .cartao textarea { color: var(--texto); }
+textarea { font: inherit; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); width: 100%; resize: vertical; }
+.suave { color: var(--suave); }
+.pequeno { font-size: 12px; }
+.cabecalho-exec { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+.selo { display: inline-block; margin-top: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--fundo); border: 1px solid var(--borda); }
+.selo.executando, .selo.estudando { background: color-mix(in srgb, var(--primaria) 14%, transparent); }
+.selo.aguardando_aprovacao, .selo.aguardando_usuario, .selo.pausada { background: color-mix(in srgb, var(--atencao) 18%, transparent); }
+.selo.concluida { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.selo.falhou, .selo.cancelada { background: color-mix(in srgb, var(--erro) 14%, transparent); }
+button.perigo { border-color: var(--erro); color: var(--erro); }
+button.link { border: 0; background: none; color: var(--suave); padding: 0; font-size: 12px; justify-self: start; text-decoration: underline; }
+.ok-caixa { padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 14%, transparent); font-size: 14px; }
+.item-plano { border: 1px solid var(--borda); border-radius: 8px; padding: 10px; display: grid; gap: 6px; }
+.item-plano table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.item-plano th { text-align: left; color: var(--suave); font-weight: 500; padding: 4px 8px 4px 0; width: 32%; vertical-align: top; }
+.item-plano td input, .item-plano td textarea { width: 100%; }
+.linha-do-tempo ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 52vh; overflow: auto; font-size: 13px; }
+.passo { display: grid; grid-template-columns: 62px 18px 1fr; gap: 6px; padding: 3px 0; border-bottom: 1px dashed var(--borda); }
+.passo .hora { color: var(--suave); font-variant-numeric: tabular-nums; }
+.passo.pensamento .texto { color: var(--suave); font-style: italic; }
+.passo.bloqueio .texto, .passo.aviso .texto { color: var(--atencao); }
+.passo.usuario .texto { font-weight: 600; }
+.titulo-historico { margin: 22px 0 6px; font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: 0.04em; }
+.historico { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.historico li { display: grid; padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+.historico li:hover { background: var(--fundo); }
+.historico li.ativo { background: color-mix(in srgb, var(--primaria) 10%, transparent); }
+.historico small { color: var(--suave); font-size: 11px; }

@@ -94,7 +94,7 @@ describe("interface web", () => {
         const p = path.join(dir, nome);
         let st;
         try { st = statSync(p); } catch { continue; }
-        if (st.isDirectory()) { if (profundidade < 6) varrer(p, profundidade + 1); continue; }
+        if (st.isDirectory()) { if (profundidade < 6 && nome !== "node_modules") varrer(p, profundidade + 1); continue; }
         if (st.mtimeMs < inicio || st.size > 20_000_000) continue;
         let dados: Buffer;
         try { dados = readFileSync(p); } catch { continue; }

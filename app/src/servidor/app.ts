@@ -8,6 +8,11 @@ import type { WebSocket } from "ws";
 import { listarBots, type Bot } from "./bots/registro.js";
 import { PoolNavegador, type Quadro } from "./navegador/pool.js";
 import { EsquemaEntrada, aplicarEntrada } from "./navegador/aovivo.js";
+import { z } from "zod";
+import { listarProcedimentos, lerProcedimento } from "./bots/procedimentos.js";
+import { GerenciadorExecucoes } from "./execucao/gerenciador.js";
+import type { Cerebro } from "./cerebro/tipos.js";
+import { cerebroClaude } from "./cerebro/claude.js";
 
 export interface OpcoesServidor {
   porta: number;
@@ -15,11 +20,15 @@ export interface OpcoesServidor {
   pastaWeb?: string;
   headless?: boolean;
   token?: string;
+  pastaExecucoes?: string;
+  /** Substitui os cérebros (testes usam um cérebro roteirizado). */
+  cerebros?: Record<string, Cerebro>;
 }
 
 export interface ServidorAllAuto {
   app: FastifyInstance;
   pool: PoolNavegador;
+  execucoes: GerenciadorExecucoes;
   token: string;
   url: string;
   fechar(): Promise<void>;
@@ -51,6 +60,7 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
   // logger desligado: URLs podem carregar o token de acesso.
   const app = Fastify({ logger: false, bodyLimit: 1_000_000, forceCloseConnections: true });
   const pool = new PoolNavegador({ headless: op.headless ?? true });
+  const execucoes = new GerenciadorExecucoes(pool, op.cerebros ?? { claude: cerebroClaude() }, op.pastaExecucoes);
 
   const autenticado = (req: FastifyRequest) => {
     const c = lerCookie(req, NOME_COOKIE);
@@ -125,6 +135,58 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
     return s.resumo();
   });
 
+  app.get("/api/bots/:id/procedimentos", async (req) => {
+    const lista = await listarProcedimentos(op.pastaBots, (req.params as { id: string }).id);
+    return lista.map((p) => ({ nome: p.nome, titulo: p.titulo }));
+  });
+
+  const EsquemaNova = z.object({
+    botId: z.string(),
+    procedimento: z.string(),
+    documento: z.object({ nome: z.string().max(200), texto: z.string().max(500_000) }).optional(),
+  });
+  app.post("/api/execucoes", async (req, rep) => {
+    const corpo = EsquemaNova.safeParse(req.body);
+    if (!corpo.success) return rep.code(400).send({ erro: "dados inválidos" });
+    const bot = await acharBot(corpo.data.botId);
+    if (!bot) return rep.code(404).send({ erro: "bot não encontrado" });
+    const proc = await lerProcedimento(op.pastaBots, bot.id, corpo.data.procedimento);
+    if (!proc) return rep.code(404).send({ erro: "procedimento não encontrado" });
+    try {
+      const ex = await execucoes.iniciar(bot, { nome: proc.nome, texto: proc.texto }, corpo.data.documento);
+      return ex.resumo();
+    } catch (e) {
+      return rep.code(409).send({ erro: (e as Error).message });
+    }
+  });
+
+  app.get("/api/execucoes", async () => execucoes.lista());
+  app.get("/api/execucoes/:id", async (req, rep) => {
+    const ex = execucoes.obter((req.params as { id: string }).id);
+    if (!ex) return rep.code(404).send({ erro: "execução não encontrada" });
+    return { ...ex.resumo(), linhaDoTempo: ex.passos };
+  });
+
+  const EsquemaResposta = z.object({
+    aprovado: z.boolean(),
+    texto: z.string().max(5000).optional(),
+    plano: z.array(z.object({ titulo: z.string(), campos: z.record(z.string(), z.string()) })).optional(),
+  });
+  app.post("/api/execucoes/:id/:acao", async (req, rep) => {
+    const { id, acao } = req.params as { id: string; acao: string };
+    const ex = execucoes.obter(id);
+    if (!ex) return rep.code(404).send({ erro: "execução não encontrada" });
+    if (acao === "pausar") ex.pausar();
+    else if (acao === "retomar") ex.retomar();
+    else if (acao === "parar") ex.cancelar();
+    else if (acao === "responder") {
+      const r = EsquemaResposta.safeParse(req.body);
+      if (!r.success) return rep.code(400).send({ erro: "resposta inválida" });
+      if (!ex.responder(r.data)) return rep.code(409).send({ erro: "não há pendência" });
+    } else return rep.code(404).send({ erro: "ação desconhecida" });
+    return ex.resumo();
+  });
+
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
 
   const clientes = new Set<{ ws: WebSocket; botId?: string }>();
@@ -145,12 +207,16 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
   pool.on("sessao", () => transmitir({ t: "sessoes", lista: pool.resumos() }));
   pool.on("estado", (e) => transmitir({ t: "estado", ...e }));
   pool.on("aviso", (e) => transmitir({ t: "aviso", ...e }, e.botId));
+  execucoes.on("execucao", (r) => transmitir({ t: "execucao", execucao: r }));
+  execucoes.on("passo", (p) => transmitir({ t: "passo", ...p }));
+  execucoes.on("precisa_usuario", (p) => transmitir({ t: "precisa_usuario", ...p }));
 
   app.get("/ws", { websocket: true }, (ws: WebSocket) => {
     const cliente: { ws: WebSocket; botId?: string } = { ws };
     let fila: Promise<unknown> = Promise.resolve();
     clientes.add(cliente);
     enviar(ws, { t: "sessoes", lista: pool.resumos() });
+    enviar(ws, { t: "execucoes", lista: execucoes.lista() });
     ws.on("close", () => clientes.delete(cliente));
     ws.on("message", async (dados, binario) => {
       if (binario) return;
@@ -194,10 +260,12 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
   return {
     app,
     pool,
+    execucoes,
     token,
     url: `http://127.0.0.1:${porta}/entrar?t=${token}`,
     async fechar() {
       for (const c of clientes) c.ws.terminate();
+      await execucoes.fechar();
       await pool.fechar();
       await app.close();
     },
