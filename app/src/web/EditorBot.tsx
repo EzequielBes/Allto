@@ -60,6 +60,13 @@ export function EditorBot({
   const [erro, setErro] = useState<string>();
   const [ok, setOk] = useState<string>();
   const [salvando, setSalvando] = useState(false);
+  const [codex, setCodex] = useState<{ disponivel: boolean; motivo?: string }>({ disponivel: false });
+
+  useEffect(() => {
+    api<{ codex: { disponivel: boolean; motivo?: string } }>("/api/cerebros")
+      .then((c) => setCodex(c.codex))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     setErro(undefined);
@@ -211,10 +218,11 @@ export function EditorBot({
             Cérebro
             <select value={cfg.cerebro} onChange={(e) => setCfg({ ...cfg, cerebro: e.target.value as Config["cerebro"] })}>
               <option value="claude">Claude (sua assinatura)</option>
-              <option value="codex" disabled>
-                Codex (fase 5)
+              <option value="codex" disabled={!codex.disponivel && cfg.cerebro !== "codex"}>
+                Codex (sua assinatura ChatGPT){codex.disponivel ? "" : " — bloqueado"}
               </option>
             </select>
+            {!codex.disponivel && <small className="suave">Codex bloqueado: {codex.motivo}.</small>}
           </label>
         </div>
       </fieldset>

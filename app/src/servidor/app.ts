@@ -13,6 +13,9 @@ import { listarProcedimentos, lerProcedimento } from "./bots/procedimentos.js";
 import { GerenciadorExecucoes } from "./execucao/gerenciador.js";
 import type { Cerebro } from "./cerebro/tipos.js";
 import { cerebroClaude } from "./cerebro/claude.js";
+import { cerebroCodex } from "./cerebro/codex.js";
+import { PonteMcp } from "./cerebro/ponte-mcp.js";
+import { estadoPortao } from "./cerebro/portao.js";
 import { ErroEdicao, lerConfigBot, lerTextoProcedimento, removerBot, removerProcedimento, salvarBot, salvarProcedimento } from "./bots/edicao.js";
 import { ErroDocumento, extrairTexto } from "./documentos/ler.js";
 import { carregarRoteiro, removerRoteiro } from "./execucao/roteiro.js";
@@ -24,7 +27,7 @@ export interface OpcoesServidor {
   headless?: boolean;
   token?: string;
   pastaExecucoes?: string;
-  /** Substitui os cérebros (testes usam um cérebro roteirizado). */
+  /** Substitui os cérebros (testes usam um cérebro roteirizado). Recebe a ponte MCP. */
   cerebros?: Record<string, Cerebro>;
 }
 
@@ -32,6 +35,7 @@ export interface ServidorAllAuto {
   app: FastifyInstance;
   pool: PoolNavegador;
   execucoes: GerenciadorExecucoes;
+  ponte: PonteMcp;
   token: string;
   url: string;
   fechar(): Promise<void>;
@@ -63,7 +67,14 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
   // logger desligado: URLs podem carregar o token de acesso.
   const app = Fastify({ logger: false, bodyLimit: 1_000_000, forceCloseConnections: true });
   const pool = new PoolNavegador({ headless: op.headless ?? true });
-  const execucoes = new GerenciadorExecucoes(pool, op.cerebros ?? { claude: cerebroClaude() }, op.pastaExecucoes, op.pastaBots);
+  let portaReal = op.porta;
+  const ponte = new PonteMcp(() => `http://127.0.0.1:${portaReal}`);
+  const execucoes = new GerenciadorExecucoes(
+    pool,
+    op.cerebros ?? { claude: cerebroClaude(), codex: cerebroCodex(ponte) },
+    op.pastaExecucoes,
+    op.pastaBots,
+  );
 
   const autenticado = (req: FastifyRequest) => {
     const c = lerCookie(req, NOME_COOKIE);
@@ -81,6 +92,13 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
     // Proteção contra DNS rebinding: só aceita o Host local exato.
     if (!hostsValidos.has(String(req.headers.host))) return recusar(421, "host inválido");
     if (req.url.startsWith("/entrar")) return;
+    // Ponte MCP (Codex): sem navegador envolvido → sem Origin; exige o token da execução.
+    if (req.url.startsWith("/mcp/")) {
+      if (req.headers.origin) return recusar(403, "origem não permitida");
+      const id = req.url.slice(5).split(/[/?]/)[0];
+      if (!ponte.autorizado(id, req.headers.authorization)) return recusar(401, "token MCP inválido");
+      return;
+    }
     const origem = req.headers.origin;
     if (origem && !origensValidas.has(origem)) return recusar(403, "origem inválida");
     if (!origem && (ehWs || req.method !== "GET")) return recusar(403, "origem ausente");
@@ -101,6 +119,14 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
   const acharBot = async (id: string): Promise<Bot | undefined> => (await carregarBots()).find((b) => b.id === id);
 
   app.get("/api/saude", async () => ({ ok: true }));
+  app.get("/api/cerebros", async () => {
+    const p = estadoPortao();
+    return { claude: { disponivel: true }, codex: { disponivel: p.liberado, motivo: p.motivo, versao: p.resultado?.versao, em: p.resultado?.em } };
+  });
+  app.all("/mcp/:id", async (req, rep) => {
+    rep.hijack();
+    await ponte.tratar((req.params as { id: string }).id, req.raw, rep.raw, req.body);
+  });
 
   app.get("/api/bots", async () => {
     const bots = await carregarBots();
@@ -328,6 +354,7 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
 
   await app.listen({ host: "127.0.0.1", port: op.porta });
   const porta = (app.server.address() as { port: number }).port;
+  portaReal = porta;
   for (const h of [`127.0.0.1:${porta}`, `localhost:${porta}`]) {
     hostsValidos.add(h);
     origensValidas.add(`http://${h}`);
@@ -337,6 +364,7 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
     app,
     pool,
     execucoes,
+    ponte,
     token,
     url: `http://127.0.0.1:${porta}/entrar?t=${token}`,
     async fechar() {
