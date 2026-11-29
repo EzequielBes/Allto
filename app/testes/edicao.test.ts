@@ -76,7 +76,7 @@ describe("procedimentos pela tela", () => {
   it("cria, lista, lê, atualiza e remove para a lixeira", async () => {
     const texto = "# Registrar cards\n\n## Objetivo\nCriar cards.\n";
     expect((await api("/api/bots/azure/procedimentos/registrar-cards", "PUT", { texto })).status).toBe(200);
-    expect((await api("/api/bots/azure/procedimentos")).dados).toEqual([{ nome: "registrar-cards", titulo: "Registrar cards" }]);
+    expect((await api("/api/bots/azure/procedimentos")).dados).toEqual([{ nome: "registrar-cards", titulo: "Registrar cards", roteiro: null }]);
     expect((await api("/api/bots/azure/procedimentos/registrar-cards")).dados.texto).toBe(texto);
     expect((await api("/api/bots/azure/procedimentos/registrar-cards", "DELETE")).status).toBe(200);
     expect((await api("/api/bots/azure/procedimentos")).dados).toEqual([]);

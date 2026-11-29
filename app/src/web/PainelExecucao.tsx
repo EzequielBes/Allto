@@ -17,7 +17,56 @@ export type ResumoExecucao = {
   pendencia?: Pendencia;
   resultado?: { sucesso: boolean; resumo: string; links: string[] };
   erro?: string;
+  roteiro?: {
+    disponivel: boolean;
+    usado?: boolean;
+    completo?: boolean;
+    itens?: number;
+    segundos?: number;
+    falha?: string;
+    proposto: boolean;
+    passosPropostos?: number;
+    salvo?: boolean;
+    motivoSemRoteiro?: string;
+  };
 };
+
+function CartaoRoteiro({ ex }: { ex: ResumoExecucao }) {
+  const r = ex.roteiro;
+  const [erro, setErro] = useState<string>();
+  if (!r) return null;
+  if (r.usado && r.completo) {
+    return (
+      <div className="roteiro-caixa">
+        ⚡ Executado pelo roteiro gravado, sem IA: {r.itens} item(ns) em {r.segundos}s.
+      </div>
+    );
+  }
+  return (
+    <>
+      {r.usado && !r.completo && (
+        <div className="aviso">
+          ⚡ O roteiro parou ({r.falha}). A IA assumiu a partir daí.
+        </div>
+      )}
+      {r.proposto && (
+        <div className="roteiro-caixa">
+          <span>
+            ⚡ Quer salvar esta execução como <strong>roteiro</strong> ({r.passosPropostos} passos por item)? Nas próximas vezes, depois que você aprovar o plano, os
+            itens são preenchidos sozinhos, bem mais rápido. Se a tela mudar, a IA assume.
+          </span>
+          <div className="botoes">
+            <button className="primario" onClick={() => api(`/api/execucoes/${ex.id}/salvar-roteiro`, "POST").catch((e) => setErro(String(e.message ?? e)))}>
+              Salvar roteiro
+            </button>
+          </div>
+          {erro && <div className="erro">{erro}</div>}
+        </div>
+      )}
+      {r.salvo && <div className="ok-caixa">⚡ Roteiro salvo. A próxima execução deste procedimento vai usá-lo.</div>}
+    </>
+  );
+}
 
 export const ROTULO_EXECUCAO: Record<string, string> = {
   preparando: "Preparando",
@@ -312,6 +361,10 @@ export function PainelExecucao({
             </div>
           )}
           {execucao.erro && !execucao.resultado && <div className="erro">{execucao.erro}</div>}
+          {FINAIS.includes(execucao.estado) || execucao.roteiro?.usado ? <CartaoRoteiro ex={execucao} /> : null}
+          {!FINAIS.includes(execucao.estado) && execucao.roteiro?.disponivel && !execucao.roteiro.usado && (
+            <small className="suave">⚡ Há um roteiro gravado: depois da sua aprovação, os itens são preenchidos sozinhos.</small>
+          )}
         </div>
       )}
       {execucao?.pendencia?.tipo === "aprovacao" && <AprovarPlano key={execucao.id + (execucao.pendencia.resumo ?? "")} ex={execucao} />}

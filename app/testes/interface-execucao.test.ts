@@ -85,5 +85,11 @@ describe("execução pela interface", () => {
     for (const s of [SENHA, USUARIO, CODIGO]) expect(linha).not.toContain(s);
     // histórico lateral mostra a tarefa
     await expect.poll(() => tela.locator(".historico").textContent()).toContain("criar-itens");
+
+    // roteiro proposto no fim: o usuário salva pela tela
+    await tela.getByRole("button", { name: "Salvar roteiro" }).click();
+    await tela.getByText("Roteiro salvo.", { exact: false }).waitFor();
+    await tela.getByRole("button", { name: "Procedimentos" }).click();
+    await tela.getByText(/Roteiro gravado: 4 passos por item/).waitFor();
   });
 });

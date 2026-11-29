@@ -7,6 +7,7 @@ import type { Cerebro } from "../cerebro/tipos.js";
 import { promptSistema, promptUsuario } from "../cerebro/prompt.js";
 import { Execucao, ExecucaoCancelada } from "./execucao.js";
 import { criarFerramentas } from "./ferramentas.js";
+import { carregarRoteiro, extrairRoteiro, salvarRoteiro } from "./roteiro.js";
 
 /** Cria, acompanha e registra as execuções (uma ativa por bot). */
 export class GerenciadorExecucoes extends EventEmitter {
@@ -16,6 +17,7 @@ export class GerenciadorExecucoes extends EventEmitter {
     private readonly pool: PoolNavegador,
     private readonly cerebros: Record<string, Cerebro>,
     private readonly pastaExecucoes?: string,
+    private readonly pastaBots?: string,
   ) {
     super();
     this.setMaxListeners(100);
@@ -43,11 +45,15 @@ export class GerenciadorExecucoes extends EventEmitter {
     if (!cerebro) throw new Error(`Cérebro "${bot.cerebro}" não está disponível nesta versão.`);
     const sessao = await this.pool.abrir(bot);
     const ex = new Execucao(bot, sessao, procedimento, documento);
+    if (this.pastaBots) ex.roteiro = await carregarRoteiro(this.pastaBots, bot.id, procedimento.nome);
     this.execucoes.set(ex.id, ex);
     ex.on("mudou", (r) => this.emit("execucao", r));
     ex.on("passo", (p) => this.emit("passo", { execucaoId: ex.id, botId: bot.id, passo: p }));
     ex.on("precisa_usuario", (p) => this.emit("precisa_usuario", { execucaoId: ex.id, botId: bot.id, pendencia: p }));
-    ex.once("fim", () => void this.registrarLog(ex));
+    ex.once("fim", () => {
+      this.proporRoteiro(ex);
+      void this.registrarLog(ex);
+    });
 
     ex.registrar("sistema", `Execução iniciada: ${procedimento.nome}${documento ? ` com ${documento.nome}` : ""} (cérebro: ${cerebro.nome}).`);
     ex.mudarEstado("estudando");
@@ -59,6 +65,26 @@ export class GerenciadorExecucoes extends EventEmitter {
         ex.finalizar("falhou", (e as Error).message?.split("\n")[0]);
       });
     return ex;
+  }
+
+  /** Depois de uma execução concluída feita pela IA, prepara um roteiro (só é salvo com o ok do usuário). */
+  private proporRoteiro(ex: Execucao): void {
+    if (ex.estado !== "concluida" || !ex.planoGravacao?.length) return;
+    if (ex.motivoSemRoteiro) return;
+    const { roteiro, motivo } = extrairRoteiro(ex.procedimento.nome, ex.gravacao, ex.planoGravacao, ex.inicioGravacao);
+    if (roteiro) ex.roteiroProposto = roteiro;
+    else ex.motivoSemRoteiro = motivo;
+    ex.gravacao = []; // valores reais do documento saem da memória
+    ex.emitirResumo();
+  }
+
+  async salvarRoteiroProposto(id: string): Promise<void> {
+    const ex = this.execucoes.get(id);
+    if (!ex?.roteiroProposto || !this.pastaBots) throw new Error("Não há roteiro para salvar nesta execução.");
+    await salvarRoteiro(this.pastaBots, ex.bot.id, ex.roteiroProposto);
+    ex.roteiroProposto = undefined;
+    ex.roteiroSalvo = true;
+    ex.emitirResumo();
   }
 
   /** Log local (fora do git) com a linha do tempo já mascarada. */

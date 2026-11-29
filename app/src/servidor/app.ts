@@ -15,6 +15,7 @@ import type { Cerebro } from "./cerebro/tipos.js";
 import { cerebroClaude } from "./cerebro/claude.js";
 import { ErroEdicao, lerConfigBot, lerTextoProcedimento, removerBot, removerProcedimento, salvarBot, salvarProcedimento } from "./bots/edicao.js";
 import { ErroDocumento, extrairTexto } from "./documentos/ler.js";
+import { carregarRoteiro, removerRoteiro } from "./execucao/roteiro.js";
 
 export interface OpcoesServidor {
   porta: number;
@@ -62,7 +63,7 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
   // logger desligado: URLs podem carregar o token de acesso.
   const app = Fastify({ logger: false, bodyLimit: 1_000_000, forceCloseConnections: true });
   const pool = new PoolNavegador({ headless: op.headless ?? true });
-  const execucoes = new GerenciadorExecucoes(pool, op.cerebros ?? { claude: cerebroClaude() }, op.pastaExecucoes);
+  const execucoes = new GerenciadorExecucoes(pool, op.cerebros ?? { claude: cerebroClaude() }, op.pastaExecucoes, op.pastaBots);
 
   const autenticado = (req: FastifyRequest) => {
     const c = lerCookie(req, NOME_COOKIE);
@@ -138,8 +139,19 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
   });
 
   app.get("/api/bots/:id/procedimentos", async (req) => {
-    const lista = await listarProcedimentos(op.pastaBots, (req.params as { id: string }).id);
-    return lista.map((p) => ({ nome: p.nome, titulo: p.titulo }));
+    const id = (req.params as { id: string }).id;
+    const lista = await listarProcedimentos(op.pastaBots, id);
+    return Promise.all(
+      lista.map(async (p) => {
+        const r = await carregarRoteiro(op.pastaBots, id, p.nome);
+        return { nome: p.nome, titulo: p.titulo, roteiro: r ? { passos: r.passos.length, campos: r.campos, criadoEm: r.criadoEm } : null };
+      }),
+    );
+  });
+  app.delete("/api/bots/:id/roteiros/:nome", async (req) => {
+    const { id, nome } = req.params as { id: string; nome: string };
+    await removerRoteiro(op.pastaBots, id, nome);
+    return { ok: true };
   });
 
   const EsquemaNova = z.object({
@@ -181,6 +193,13 @@ export async function criarServidor(op: OpcoesServidor): Promise<ServidorAllAuto
     if (acao === "pausar") ex.pausar();
     else if (acao === "retomar") ex.retomar();
     else if (acao === "parar") ex.cancelar();
+    else if (acao === "salvar-roteiro") {
+      try {
+        await execucoes.salvarRoteiroProposto(id);
+      } catch (e) {
+        return rep.code(409).send({ erro: (e as Error).message });
+      }
+    }
     else if (acao === "responder") {
       const r = EsquemaResposta.safeParse(req.body);
       if (!r.success) return rep.code(400).send({ erro: "resposta inválida" });

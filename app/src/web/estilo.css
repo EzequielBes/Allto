@@ -126,4 +126,6 @@ button.link { border: 0; background: none; color: var(--suave); padding: 0; font
 .lista-simples li { display: grid; padding: 9px 10px; border: 1px solid var(--borda); border-radius: 8px; cursor: pointer; }
 .lista-simples li:hover { border-color: var(--primaria); }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.roteiro-caixa { display: grid; gap: 8px; padding: 10px 14px; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, #7c3aed 12%, transparent); }
+.roteiro-linha { color: #7c3aed; font-size: 12px; }
 .doc-lido { display: grid; gap: 6px; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 10%, transparent); }

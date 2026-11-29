@@ -13,7 +13,11 @@ Robôs de navegador por sistema (Jira, Azure DevOps…): você descreve a tarefa
 7. Acompanhe o **passo a passo**. **Pausar**, **Parar** ou marcar **Assumir controle** (pausa o robô e passa o navegador para você) a qualquer momento.
 8. No fim: resumo e links do que foi criado; log local em `../execucoes/` (fora do git).
 
-Bots: `../bots/<nome>/bot.yaml` · procedimentos: `../bots/<nome>/procedimentos/<tarefa>.md` (modelos em `../bots/_modelo/`). Credenciais nunca são aceitas nesses arquivos.
+**Roteiros (mais rápido):** quando uma tarefa feita pela IA termina bem, o app oferece **Salvar roteiro**. Nas próximas execuções daquele procedimento, depois que você aprova o plano, os itens são preenchidos sozinhos (⚡, sem IA a cada passo); a IA só monta o plano e confere no fim. Se a tela do sistema mudar, o roteiro para e a IA assume a partir do item em que parou (sem duplicar) e propõe um roteiro atualizado. O roteiro guarda só os passos e os nomes dos campos, nunca dados do documento. Gerencie/apague na aba **Procedimentos**.
+
+**Vários bots ao mesmo tempo:** cada bot tem sua sessão isolada; tarefas de bots diferentes rodam em paralelo.
+
+Bots: `../bots/<nome>/bot.yaml` · procedimentos: `../bots/<nome>/procedimentos/<tarefa>.md` · roteiros: `../bots/<nome>/roteiros/<tarefa>.json` (modelos em `../bots/_modelo/`). Credenciais nunca são aceitas nesses arquivos.
 
 Supervisão por bot (`supervisao` no `bot.yaml`): `plano` (aprova o plano uma vez) ou `cada_gravacao` (confirma cada clique que grava).
 

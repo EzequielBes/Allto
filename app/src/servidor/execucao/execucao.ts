@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { randomBytes } from "node:crypto";
 import type { Bot } from "../bots/registro.js";
 import type { SessaoBot } from "../navegador/pool.js";
+import type { AcaoGravada, Roteiro } from "./roteiro.js";
 
 export type EstadoExecucao =
   | "preparando"
@@ -65,6 +66,18 @@ export class Execucao extends EventEmitter {
   pendencia?: Pendencia;
   resultado?: { sucesso: boolean; resumo: string; links: string[] };
   erro?: string;
+  /** Ações da IA depois da aprovação (memória), para propor um roteiro. */
+  gravacao: Array<AcaoGravada & { urlDepois?: string }> = [];
+  /** Itens do plano a que a gravação se refere (todos, ou a partir de onde o roteiro falhou). */
+  planoGravacao?: ItemPlano[];
+  /** Roteiro salvo para este procedimento (se houver). */
+  roteiro?: Roteiro;
+  roteiroInfo?: { usado: boolean; completo: boolean; itens: number; segundos?: number; falha?: string };
+  roteiroProposto?: Roteiro;
+  roteiroSalvo = false;
+  /** Página (nome de URL do bot ou URL sem query) no momento da aprovação. */
+  inicioGravacao?: string;
+  motivoSemRoteiro?: string;
   readonly abort = new AbortController();
   private pausadaPeloUsuario = false;
   private estadoAntesDaEspera?: EstadoExecucao;
@@ -200,6 +213,14 @@ export class Execucao extends EventEmitter {
       pendencia: this.pendencia,
       resultado: this.resultado,
       erro: this.erro,
+      roteiro: {
+        disponivel: !!this.roteiro,
+        ...this.roteiroInfo,
+        proposto: !!this.roteiroProposto,
+        salvo: this.roteiroSalvo,
+        passosPropostos: this.roteiroProposto?.passos.length,
+        motivoSemRoteiro: this.motivoSemRoteiro,
+      },
       passos: this.passos.length,
     };
   }

@@ -22,8 +22,11 @@ export function iniciarMiniJira(opcoes: { exigir2faNoMeio?: boolean } = {}): Pro
   url: string;
   host: string;
   itens: Item[];
+  /** Mutável durante o teste: simula mudança de tela do sistema. */
+  tela: { rotuloResumo: string };
   fechar: () => Promise<void>;
 }> {
+  const tela = { rotuloResumo: "Resumo" };
   const sessoes = new Map<string, "senha_ok" | "logado">();
   const itens: Item[] = [
     { id: 1, resumo: "[ENTREGA] Módulo A — v1.0", descricao: "Entrega do módulo A conforme documento." },
@@ -97,7 +100,7 @@ export function iniciarMiniJira(opcoes: { exigir2faNoMeio?: boolean } = {}): Pro
       }
       if (url.pathname === "/criar") {
         return html(pagina("Criar item", `<h1>Criar item</h1><form method="post" action="/criar">
-          <label>Resumo <input name="resumo"></label><label>Descrição <textarea name="descricao"></textarea></label>
+          <label>${tela.rotuloResumo} <input name="resumo"></label><label>Descrição <textarea name="descricao"></textarea></label>
           <button type="submit">Criar</button></form>`));
       }
       return html(pagina("404", "<p>não encontrado</p>"));
@@ -110,6 +113,7 @@ export function iniciarMiniJira(opcoes: { exigir2faNoMeio?: boolean } = {}): Pro
         url: `http://127.0.0.1:${port}`,
         host: `127.0.0.1:${port}`,
         itens,
+        tela,
         fechar: () =>
           new Promise((f) => {
             servidor.closeAllConnections();

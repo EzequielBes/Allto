@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./conexao";
 import { SECOES, escreverMarkdown, lerMarkdown, nomeDeArquivo, vazio, type ProcedimentoForm } from "./procedimentoMd";
 
-type Item = { nome: string; titulo: string };
+type Item = { nome: string; titulo: string; roteiro: { passos: number; campos: string[]; criadoEm: string } | null };
 
 /** Lista e edita os procedimentos de um bot, seção por seção (ou em Markdown, se preferir). */
 export function EditorProcedimentos({ botId }: { botId: string }) {
@@ -82,6 +82,23 @@ export function EditorProcedimentos({ botId }: { botId: string }) {
               <li key={p.nome} onClick={() => abrir(p.nome)}>
                 <strong>{p.titulo}</strong>
                 <small className="suave">{p.nome}.md</small>
+                {p.roteiro && (
+                  <small className="roteiro-linha">
+                    ⚡ Roteiro gravado: {p.roteiro.passos} passos por item · campos {p.roteiro.campos.join(", ")} ·{" "}
+                    {new Date(p.roteiro.criadoEm).toLocaleDateString("pt-BR")}{" "}
+                    <button
+                      className="link"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        if (!confirm("Apagar o roteiro? A próxima execução volta a ser feita pela IA (e pode gravar um novo).")) return;
+                        await api(`/api/bots/${botId}/roteiros/${p.nome}`, "DELETE");
+                        await carregar();
+                      }}
+                    >
+                      apagar roteiro
+                    </button>
+                  </small>
+                )}
               </li>
             ))}
           </ul>

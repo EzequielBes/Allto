@@ -28,7 +28,13 @@ export function promptUsuario(ex: Execucao): string {
   const doc = ex.documento
     ? `DOCUMENTO DE ENTRADA (${ex.documento.nome}):\n<<<DOCUMENTO\n${ex.documento.texto.slice(0, LIMITE_DOCUMENTO)}\nDOCUMENTO>>>`
     : "Sem documento de entrada.";
+  const roteiro = ex.roteiro
+    ? `\nROTEIRO GRAVADO: este procedimento tem um roteiro salvo. Depois que o usuário aprovar o plano, o sistema executa os itens sozinho, sem você.
+Por isso: o estudo pode ser curto (só o necessário para montar o plano) e cada item do plano DEVE usar exatamente estes nomes de campo: ${ex.roteiro.campos.map((c) => `"${c}"`).join(", ")}.
+Se o resultado de propor_plano disser que o roteiro parou, continue manualmente a partir do item indicado.\n`
+    : "";
   return `Data de hoje: ${new Date().toLocaleDateString("pt-BR")}
+${roteiro}
 
 URLS DO BOT (use o nome em navegar):
 ${urls}
