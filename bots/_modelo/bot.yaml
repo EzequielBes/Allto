@@ -1,0 +1,18 @@
+# Modelo de bot. Copie esta pasta para bots/<nome>/ e preencha.
+# NUNCA coloque senha, e-mail de login, token ou cookie aqui (o app recusa o arquivo).
+nome: Nome do sistema
+cerebro: claude            # claude | codex
+supervisao: plano          # plano (aprova antes de gravar) | cada_gravacao
+sessao_horas: 8            # sessão só na memória; expira após este tempo sem uso
+
+# Tela de login (o robô pausa e você faz o login pela tela ao vivo)
+url_login: https://exemplo.com/login
+padroes_login: []          # regex extras de URLs de login/SSO, se houver
+
+# Domínios onde o robô pode navegar (aceita *.dominio.com). Provedores de login comuns já são liberados.
+dominios:
+  - exemplo.com
+
+# Endereços com nome, usados nos procedimentos e no menu "Ir para"
+urls:
+  inicio: https://exemplo.com/

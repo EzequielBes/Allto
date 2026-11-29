@@ -1,0 +1,19 @@
+# allAuto — configuração do Codex para este projeto.
+# Requer que o projeto esteja marcado como confiável no Codex (senão este arquivo e os hooks são ignorados).
+
+# Navegador: só o Playwright MCP isolado (perfil em memória, versão fixa, sem snapshot em disco).
+[mcp_servers.playwright]
+command = "node"
+args = [
+  "C:/Users/Usuario/documents/allAuto/ferramentas/navegador/node_modules/@playwright/mcp/cli.js",
+  "--config", "C:/Users/Usuario/documents/allAuto/ferramentas/navegador/playwright-mcp.json",
+  "--snapshot-mode", "none",
+  "--image-responses", "omit",
+]
+
+# Navegador embutido do Codex desligado: ele pode usar o seu Chrome/CDP, fora das proteções do allAuto.
+[features]
+browser_use = false
+browser_use_external = false
+browser_use_full_cdp_access = false
+hooks = true

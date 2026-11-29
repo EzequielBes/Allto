@@ -1,0 +1,52 @@
+{
+  "enableAllProjectMcpServers": false,
+  "enabledMcpjsonServers": ["playwright"],
+  "permissions": {
+    "deny": [
+      "Read(//c/Users/Usuario/AppData/Local/Google/**)",
+      "Read(//c/Users/Usuario/AppData/Local/Microsoft/Edge/**)",
+      "Read(//c/Users/Usuario/AppData/Local/BraveSoftware/**)",
+      "Read(//c/Users/Usuario/AppData/Local/Chromium/**)",
+      "Read(//c/Users/Usuario/AppData/Local/ms-playwright/mcp-*/**)",
+      "Read(//c/Users/Usuario/AppData/Roaming/Mozilla/**)",
+      "Read(//c/Users/Usuario/AppData/Roaming/Microsoft/Credentials/**)",
+      "Read(//c/Users/Usuario/AppData/Roaming/Microsoft/Protect/**)",
+      "Read(//c/Users/Usuario/AppData/Local/Microsoft/Credentials/**)",
+      "Read(//c/Users/Usuario/AppData/Local/Microsoft/Vault/**)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/.credentials.json)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.codex/**)",
+      "Edit(/ferramentas/navegador/**)",
+      "mcp__playwright__browser_evaluate",
+      "mcp__playwright__browser_run_code_unsafe",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_network_requests",
+      "mcp__playwright__browser_network_request",
+      "mcp__playwright__browser_console_messages",
+      "mcp__claude-in-chrome",
+      "Bash(git push:*)",
+      "Bash(git remote add:*)",
+      "Bash(cmdkey:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/proteger.py\"", "timeout": 15 } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "mcp__playwright__.*", "hooks": [ { "type": "command", "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/proteger.py\"", "timeout": 15 } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/proteger.py\"", "timeout": 15 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/proteger.py\"", "timeout": 15 } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/proteger.py\"", "timeout": 15 } ] }
+    ]
+  }
+}

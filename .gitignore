@@ -1,0 +1,16 @@
+# Logs de execução (podem conter dados de trabalho)
+execucoes/*
+!execucoes/.gitkeep
+
+# Nada de segredos ou sessões
+*.env
+.env*
+*storage*state*.json
+*.har
+.playwright-mcp/
+
+# Dependências
+node_modules/
+__pycache__/
+app/node_modules/
+app/dist/

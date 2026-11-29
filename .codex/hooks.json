@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "python -I C:/Users/Usuario/documents/allAuto/.claude/hooks/proteger.py", "timeout": 15 } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "^mcp__", "hooks": [ { "type": "command", "command": "python -I C:/Users/Usuario/documents/allAuto/.claude/hooks/proteger.py", "timeout": 15 } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "python -I C:/Users/Usuario/documents/allAuto/.claude/hooks/proteger.py", "timeout": 15 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "python -I C:/Users/Usuario/documents/allAuto/.claude/hooks/proteger.py", "timeout": 15 } ] }
+    ]
+  }
+}

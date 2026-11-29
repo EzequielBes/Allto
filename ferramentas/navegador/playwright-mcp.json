@@ -1,0 +1,19 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "isolated": true,
+    "launchOptions": {
+      "channel": "chromium",
+      "headless": false
+    }
+  },
+  "capabilities": [],
+  "webmcp": false,
+  "saveSession": false,
+  "outputDir": ".playwright-mcp",
+  "redactUrlParams": [
+    "code", "token", "access_token", "id_token", "refresh_token",
+    "state", "session", "sid", "ticket", "SAMLRequest", "SAMLResponse",
+    "password", "senha", "email", "login", "username", "user"
+  ]
+}

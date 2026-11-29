@@ -1,0 +1,14 @@
+nome: Azure DevOps
+cerebro: claude
+supervisao: plano
+sessao_horas: 8
+padroes_login:
+  - login\.microsoftonline\.com
+  - login\.live\.com
+dominios:
+  - dev.azure.com
+  - "*.visualstudio.com"
+  - "*.vsassets.io"
+  - "*.microsoft.com"
+urls:
+  inicio: https://dev.azure.com/SUA-ORGANIZACAO

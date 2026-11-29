@@ -1,0 +1,8 @@
+{
+  "name": "allauto-navegador",
+  "private": true,
+  "description": "Playwright MCP em versão fixa para o allAuto",
+  "dependencies": {
+    "@playwright/mcp": "0.0.86"
+  }
+}

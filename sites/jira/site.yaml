@@ -1,0 +1,13 @@
+# Jira — preencha os endereços da sua empresa. Sem credenciais aqui.
+nome: Jira
+tipo: navegador
+
+# Login da Atlassian (id.atlassian.com já é reconhecido automaticamente).
+# Se a empresa usa SSO (ex.: Microsoft), acrescente o domínio em padroes_login.
+url_login: https://id.atlassian.com/login
+padroes_login:
+  - login\.microsoftonline\.com
+
+urls:
+  inicio: https://SUA-EMPRESA.atlassian.net/jira/your-work
+  # projeto: https://SUA-EMPRESA.atlassian.net/jira/software/projects/ABC/boards/1

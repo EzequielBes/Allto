@@ -1,0 +1,13 @@
+nome: Jira
+cerebro: claude
+supervisao: plano
+sessao_horas: 8
+url_login: https://id.atlassian.com/login
+padroes_login:
+  - login\.microsoftonline\.com
+dominios:
+  - "*.atlassian.net"
+  - "*.atlassian.com"
+  - "*.atl-paas.net"
+urls:
+  inicio: https://SUA-EMPRESA.atlassian.net/jira/your-work

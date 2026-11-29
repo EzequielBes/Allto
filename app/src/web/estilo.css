@@ -1,0 +1,72 @@
+:root {
+  --fundo: #f6f7f9;
+  --cartao: #ffffff;
+  --texto: #1d2330;
+  --suave: #667085;
+  --borda: #e3e6ec;
+  --primaria: #2f5bea;
+  --ok: #16a34a;
+  --atencao: #d97706;
+  --erro: #dc2626;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--texto);
+  background: var(--fundo);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #12151b;
+    --cartao: #1a1f27;
+    --texto: #e6e9ef;
+    --suave: #98a2b3;
+    --borda: #2a313c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+code { font-size: 0.9em; }
+
+.app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+.lateral { background: var(--cartao); border-right: 1px solid var(--borda); padding: 20px 14px; }
+.lateral h1 { margin: 0; font-size: 20px; }
+.sub { margin: 4px 0 18px; color: var(--suave); font-size: 12px; }
+.bots { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bots li { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 8px; cursor: pointer; }
+.bots li:hover { background: var(--fundo); }
+.bots li.ativo { background: color-mix(in srgb, var(--primaria) 12%, transparent); }
+.bots li div { display: grid; }
+.bots small { color: var(--suave); font-size: 12px; }
+.bots .vazio { color: var(--suave); cursor: default; }
+.ponto { width: 10px; height: 10px; border-radius: 50%; background: var(--borda); flex: none; }
+.ponto.logado { background: var(--ok); }
+.ponto.login, .ponto[class~="2fa"] { background: var(--atencao); animation: pulsa 1s infinite alternate; }
+.ponto.abrindo { background: var(--primaria); }
+@keyframes pulsa { to { opacity: 0.35; } }
+
+.principal { padding: 20px 24px; display: grid; gap: 14px; align-content: start; }
+.topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.topo h2 { margin: 0; font-size: 18px; }
+.topo small { color: var(--suave); }
+.botoes { display: flex; gap: 8px; }
+button, select, input { font: inherit; padding: 7px 12px; border-radius: 7px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); }
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primario { background: var(--primaria); border-color: var(--primaria); color: white; }
+
+.erro, .aviso { padding: 10px 14px; border-radius: 8px; font-size: 14px; }
+.erro { background: color-mix(in srgb, var(--erro) 14%, transparent); }
+.aviso { background: color-mix(in srgb, var(--atencao) 16%, transparent); cursor: pointer; }
+.placeholder { padding: 40px; text-align: center; color: var(--suave); border: 1px dashed var(--borda); border-radius: 10px; }
+
+.aovivo { display: grid; gap: 10px; }
+.barra { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.interruptor { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.chamado { color: var(--atencao); font-weight: 600; font-size: 14px; }
+.codigo { margin-left: auto; display: flex; gap: 6px; }
+.codigo input { width: 130px; letter-spacing: 2px; }
+.tela { position: relative; border: 2px solid var(--borda); border-radius: 10px; overflow: hidden; background: #000; outline: none; line-height: 0; }
+.tela img { width: 100%; height: auto; user-select: none; min-height: 200px; }
+.tela.controlando { border-color: var(--primaria); }
+.tela.controlando img { cursor: crosshair; }
+.tela.chamando { border-color: var(--atencao); box-shadow: 0 0 0 4px color-mix(in srgb, var(--atencao) 25%, transparent); }
+.rodape { margin: 0; color: var(--suave); font-size: 12px; }
+.captura { position: absolute; opacity: 0; width: 1px; height: 1px; top: 0; left: 0; resize: none; border: 0; padding: 0; pointer-events: none; }
